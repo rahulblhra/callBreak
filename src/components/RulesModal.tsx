@@ -20,33 +20,37 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
 
         <div className="rules-list">
           <div className="rule-item">
-            <h3>1. Spades Are Always Trump</h3>
+            <h3>1. Two Play Modes</h3>
             <p>
-              All 52 cards are dealt (13 each). Spades (<strong>♠</strong>) beat every other suit.
-              Aces are high, 2s are low.
+              <strong>Classic:</strong> Spades (<strong>♠</strong>) are always trump.{' '}
+              <strong>Trump Auction:</strong> See your first <strong>5 cards</strong> and auction
+              for the right to choose trump before the remaining 8 cards are dealt.
             </p>
           </div>
           <div className="rule-item">
-            <h3>2. Place Your Call</h3>
+            <h3>2. Trump Auction (Min 5)</h3>
             <p>
-              Each round, bid between <strong>1 and 8</strong> tricks you expect to win. If your
-              hand has no Spades or no face cards (J, Q, K, A), you may request a redeal.
+              Raise higher than the current bid (<strong>5–10</strong>) or <strong>Pass</strong>.
+              Once passed, you are out for that auction. Turns auto-pass after <strong>8s</strong>.
+              When 3 players pass (or someone bids 10), the winner chooses trump and leads Trick 1.
+              If all 4 pass, <strong>Spades (♠)</strong> stay default trump.
             </p>
           </div>
           <div className="rule-item">
-            <h3>3. Must Follow &amp; Must Beat</h3>
+            <h3>3. Call Range (2–10) &amp; Redeal</h3>
             <p>
-              You must follow the led suit — and play a <strong>higher card</strong> if you can win
-              the trick. If void in the led suit, you must trump with a Spade (and over-trump if
-              possible). If you cannot beat a Spade, any card is allowed.
+              After all 13 cards are dealt, everyone calls <strong>2–10</strong> tricks (8s turn
+              timer). The auction winner may raise their bid up to 10, but never lower than their
+              winning auction bid. Request a <strong>Redeal</strong> if you hold no trump cards or
+              no face cards (J, Q, K, A).
             </p>
           </div>
           <div className="rule-item">
-            <h3>4. Exact Classic Scoring</h3>
+            <h3>4. Must Follow, Must Beat &amp; Scoring</h3>
             <p>
-              Meet or exceed your bid to score <strong>bid + 0.1 per extra trick</strong> (e.g., bid
-              3, win 5 → <strong>3.2</strong>). Fall short and lose your bid (e.g., bid 4, win 3 →{' '}
-              <strong>-4.0</strong>). Highest total after all rounds wins.
+              Follow the led suit and beat the current winning card if able. If void, trump with the
+              active trump suit (and over-trump if possible). Score{' '}
+              <strong>bid + 0.1 per extra trick</strong> when met, or <strong>-bid</strong> if short.
             </p>
           </div>
         </div>

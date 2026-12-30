@@ -130,3 +130,14 @@ export function playGameWinSound() {
     playTone(n, idx === notes.length - 1 ? 0.55 : 0.2, 0.08, 'triangle', idx * 0.085);
   });
 }
+
+export function playPassSound() {
+  playTone(260, 0.08, 0.05, 'sine');
+  playTone(215, 0.1, 0.04, 'triangle', 0.04);
+}
+
+export function playTrumpSelectSound() {
+  playTone(440, 0.12, 0.07, 'triangle', 0);
+  playTone(554.37, 0.14, 0.075, 'triangle', 0.06);
+  playTone(659.25, 0.22, 0.085, 'sine', 0.12);
+}

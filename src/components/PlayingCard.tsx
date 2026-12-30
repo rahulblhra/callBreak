@@ -11,6 +11,7 @@ interface PlayingCardProps {
   isSelected?: boolean;
   isWinning?: boolean;
   isShaking?: boolean;
+  isTrump?: boolean;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'hand';
   onClick?: () => void;
   ariaLabel?: string;
@@ -152,6 +153,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   isSelected = false,
   isWinning = false,
   isShaking = false,
+  isTrump,
   size = 'md',
   onClick,
   ariaLabel,
@@ -182,7 +184,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
     'card-face',
     `size-${size}`,
     meta.isRed ? 'is-red' : 'is-black',
-    card.suit === 'S' ? 'is-trump' : '',
+    (isTrump ?? card.suit === 'S') ? 'is-trump' : '',
     isLegal ? 'is-legal' : 'is-illegal',
     isSelected ? 'is-selected' : '',
     isWinning ? 'is-winning' : '',

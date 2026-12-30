@@ -1,5 +1,5 @@
 import React from 'react';
-import type { PlayedCard, SeatIndex } from '../game/types';
+import type { PlayedCard, SeatIndex, Suit } from '../game/types';
 import { getWinningPlay, SUIT_META } from '../game/engine';
 import { PlayingCard, SuitGlyph } from './PlayingCard';
 
@@ -8,7 +8,9 @@ interface TrickAreaProps {
   trickWinner: SeatIndex | null;
   sweeping: boolean;
   trickNumber: number;
+  trumpSuit: Suit;
   statusBanner?: string | null;
+  hideIdleMark?: boolean;
 }
 
 const SEAT_POS_CLASS: Record<SeatIndex, string> = {
@@ -30,18 +32,20 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
   trickWinner,
   sweeping,
   trickNumber,
+  trumpSuit,
   statusBanner,
+  hideIdleMark = false,
 }) => {
-  const winningPlay = trick.length > 0 ? getWinningPlay(trick) : null;
+  const winningPlay = trick.length > 0 ? getWinningPlay(trick, trumpSuit) : null;
   const leadSuit = trick.length > 0 ? trick[0].card.suit : null;
 
   return (
     <div className="trick-area" aria-live="polite">
       {/* Subtle center ring */}
       <div className="trick-ring" aria-hidden="true">
-        {!leadSuit && (
+        {!leadSuit && !hideIdleMark && (
           <div className="trick-idle-mark">
-            <SuitGlyph suit="S" size={24} />
+            <SuitGlyph suit={trumpSuit} size={24} />
             <span>Trick {Math.min(trickNumber, 13)}/13</span>
           </div>
         )}
@@ -72,6 +76,7 @@ export const TrickArea: React.FC<TrickAreaProps> = ({
               <PlayingCard
                 card={play.card}
                 size="md"
+                isTrump={play.card.suit === trumpSuit}
                 isWinning={trickWinner !== null && trickWinner === play.seat}
                 className="trick-card-enter"
               />

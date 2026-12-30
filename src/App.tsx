@@ -9,17 +9,25 @@ import type {
   Player,
   RoundSummary,
   SeatIndex,
+  Suit,
 } from './game/types';
 import {
   addScore,
+  BID_TIMEOUT_SEC,
   calculateRoundScore,
   chooseAICard,
+  chooseAITrumpSuit,
   computeAIBid,
+  computeAITrumpAuctionAction,
+  dealDeckSplit,
   dealHands,
   explainIllegalMove,
   getLegalMoves,
   getTrickWinner,
+  MAX_BID,
+  MIN_BID,
   nextSeat,
+  sortHand,
   SUIT_META,
 } from './game/engine';
 import {
@@ -28,8 +36,10 @@ import {
   playDealSound,
   playErrorSound,
   playGameWinSound,
+  playPassSound,
   playRoundEndSound,
   playTrickWinSound,
+  playTrumpSelectSound,
   setSoundEnabled,
 } from './game/sound';
 import { loadSettings, loadStats, saveSettings, saveStats } from './game/storage';
@@ -37,6 +47,8 @@ import { SeatBadge } from './components/SeatBadge';
 import { TrickArea } from './components/TrickArea';
 import { PlayerHand } from './components/PlayerHand';
 import { BiddingPanel } from './components/BiddingPanel';
+import { TrumpAuctionPanel } from './components/TrumpAuctionPanel';
+import { TrumpSelectPanel } from './components/TrumpSelectPanel';
 import { ScoreboardModal } from './components/ScoreboardModal';
 import { RulesModal } from './components/RulesModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -68,6 +80,15 @@ function createInitialPlayers(playerName: string): Player[] {
   }));
 }
 
+function nextActiveSeat(from: SeatIndex, passed: boolean[]): SeatIndex {
+  let seat = nextSeat(from);
+  for (let i = 0; i < 4; i++) {
+    if (!passed[seat]) return seat;
+    seat = nextSeat(seat);
+  }
+  return from;
+}
+
 export default function App() {
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [stats, setStats] = useState<GameStats>(() => loadStats());
@@ -75,8 +96,23 @@ export default function App() {
 
   const [players, setPlayers] = useState<Player[]>(() => createInitialPlayers(settings.playerName));
   const [round, setRound] = useState<number>(1);
-  const [dealer, setDealer] = useState<SeatIndex>(3); // First bidder is nextSeat(dealer) = 0 (You) on Round 1!
+  const [dealer, setDealer] = useState<SeatIndex>(3); // First turn is nextSeat(dealer) = 0 (You) on Round 1
   const [currentTurn, setCurrentTurn] = useState<SeatIndex>(0);
+  const [trumpSuit, setTrumpSuit] = useState<Suit>('S');
+  const [trumpDecided, setTrumpDecided] = useState<boolean>(true);
+
+  // Trump auction state
+  const [auctionHighestBid, setAuctionHighestBid] = useState<number | null>(null);
+  const [auctionHighestBidder, setAuctionHighestBidder] = useState<SeatIndex | null>(null);
+  const [auctionPassed, setAuctionPassed] = useState<boolean[]>([false, false, false, false]);
+  const [auctionBids, setAuctionBids] = useState<Array<number | null>>([null, null, null, null]);
+  const [auctionWinner, setAuctionWinner] = useState<SeatIndex | null>(null);
+  const pendingHandsRef = useRef<[Card[], Card[], Card[], Card[]] | null>(null);
+
+  // Countdown timer for human auction / regular bidding turns
+  const [timeLeft, setTimeLeft] = useState<number>(BID_TIMEOUT_SEC);
+
+  // Trick state
   const [trick, setTrick] = useState<PlayedCard[]>([]);
   const [trickNumber, setTrickNumber] = useState<number>(1);
   const [trickWinner, setTrickWinner] = useState<SeatIndex | null>(null);
@@ -123,6 +159,14 @@ export default function App() {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const showBanner = useCallback(
+    (msg: string, durationMs = 1700) => {
+      setStatusBanner(msg);
+      schedule(() => setStatusBanner((cur) => (cur === msg ? null : cur)), durationMs);
+    },
+    [schedule],
+  );
+
   const showIllegalFeedback = useCallback(
     (cardId: string, info: IllegalMoveInfo) => {
       playErrorSound();
@@ -135,19 +179,11 @@ export default function App() {
   );
 
   const dealFreshRound = useCallback(
-    (roundNum: number, roundDealer: SeatIndex, basePlayers: Player[]) => {
+    (roundNum: number, roundDealer: SeatIndex, basePlayers: Player[], modeOverride?: GameSettings['gameMode']) => {
       clearTimers();
-      const hands = dealHands();
+      const mode = modeOverride ?? settings.gameMode;
       playDealSound();
 
-      setPlayers(
-        basePlayers.map((p, idx) => ({
-          ...p,
-          hand: hands[idx],
-          bid: null,
-          tricksWon: 0,
-        })),
-      );
       setRound(roundNum);
       setDealer(roundDealer);
       setCurrentTurn(nextSeat(roundDealer));
@@ -159,9 +195,44 @@ export default function App() {
       setSelectedCardId(null);
       setIllegalToast(null);
       setStatusBanner(null);
-      setPhase('bidding');
+      setAuctionHighestBid(null);
+      setAuctionHighestBidder(null);
+      setAuctionPassed([false, false, false, false]);
+      setAuctionBids([null, null, null, null]);
+      setAuctionWinner(null);
+      setTimeLeft(BID_TIMEOUT_SEC);
+
+      if (mode === 'trumpAuction') {
+        const { initial5, remaining8 } = dealDeckSplit();
+        pendingHandsRef.current = remaining8;
+        setTrumpSuit('S');
+        setTrumpDecided(false);
+        setPlayers(
+          basePlayers.map((p, idx) => ({
+            ...p,
+            hand: initial5[idx],
+            bid: null,
+            tricksWon: 0,
+          })),
+        );
+        setPhase('trumpAuction');
+      } else {
+        const hands = dealHands('S');
+        pendingHandsRef.current = null;
+        setTrumpSuit('S');
+        setTrumpDecided(true);
+        setPlayers(
+          basePlayers.map((p, idx) => ({
+            ...p,
+            hand: hands[idx],
+            bid: null,
+            tricksWon: 0,
+          })),
+        );
+        setPhase('bidding');
+      }
     },
-    [clearTimers],
+    [clearTimers, settings.gameMode],
   );
 
   const startNewMatch = useCallback(() => {
@@ -170,15 +241,128 @@ export default function App() {
     setHistory([]);
     setShowScoreboard(false);
     setShowSettings(false);
-    // Rotate dealer so You bid first in Round 1 for instant engagement
-    dealFreshRound(1, 3, fresh);
-  }, [clearTimers, dealFreshRound, settings.playerName]);
+    dealFreshRound(1, 3, fresh, settings.gameMode);
+  }, [clearTimers, dealFreshRound, settings.playerName, settings.gameMode]);
 
   const handleRedeal = useCallback(() => {
-    setStatusBanner('Hand redealt!');
-    dealFreshRound(round, dealer, players);
-    schedule(() => setStatusBanner(null), 1300);
-  }, [dealFreshRound, dealer, players, round, schedule]);
+    dealFreshRound(round, dealer, players, settings.gameMode);
+    showBanner('Hand redealt!', 1400);
+  }, [dealFreshRound, dealer, players, round, settings.gameMode, showBanner]);
+
+  const dealRemainingAndStartBidding = useCallback(
+    (chosenSuit: Suit, winnerSeat: SeatIndex | null) => {
+      const rem = pendingHandsRef.current;
+      pendingHandsRef.current = null;
+      playDealSound();
+
+      setTrumpSuit(chosenSuit);
+      setTrumpDecided(true);
+      setAuctionWinner(winnerSeat);
+      setSelectedCardId(null);
+
+      setPlayers((prev) =>
+        prev.map((p, idx) => {
+          const combined = rem ? [...p.hand, ...rem[idx]] : p.hand;
+          return {
+            ...p,
+            hand: sortHand(combined, chosenSuit),
+            bid: null,
+            tricksWon: 0,
+          };
+        }),
+      );
+
+      setCurrentTurn(nextSeat(dealer));
+      setTimeLeft(BID_TIMEOUT_SEC);
+      setPhase('bidding');
+    },
+    [dealer],
+  );
+
+  const handleSelectTrump = useCallback(
+    (suit: Suit, winnerSeat: SeatIndex, winningBid: number) => {
+      playTrumpSelectSound();
+      const meta = SUIT_META[suit];
+      const winnerName = players[winnerSeat].isHuman ? 'You' : players[winnerSeat].name;
+      showBanner(`${winnerName} set ${meta.plural} ${meta.symbol} (${winningBid}+)`, 1900);
+      dealRemainingAndStartBidding(suit, winnerSeat);
+    },
+    [dealRemainingAndStartBidding, players, showBanner],
+  );
+
+  const handleAuctionPass = useCallback(
+    (seat: SeatIndex) => {
+      playPassSound();
+      const updatedPassed = [...auctionPassed];
+      updatedPassed[seat] = true;
+      setAuctionPassed(updatedPassed);
+
+      const activeSeats = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => !updatedPassed[s]);
+
+      if (activeSeats.length === 0) {
+        // All 4 passed -> default Spades
+        showBanner('All passed — Spades ♠ default trump', 1800);
+        schedule(() => {
+          dealRemainingAndStartBidding('S', null);
+        }, 520);
+        return;
+      }
+
+      if (activeSeats.length === 1 && auctionHighestBidder !== null) {
+        // 3 passed, highest bidder wins!
+        setAuctionWinner(auctionHighestBidder);
+        setCurrentTurn(auctionHighestBidder);
+        schedule(() => {
+          setPhase('trumpSelect');
+        }, 360);
+        return;
+      }
+
+      setCurrentTurn(nextActiveSeat(seat, updatedPassed));
+      setTimeLeft(BID_TIMEOUT_SEC);
+    },
+    [auctionPassed, auctionHighestBidder, dealRemainingAndStartBidding, schedule, showBanner],
+  );
+
+  const handleAuctionBid = useCallback(
+    (seat: SeatIndex, bid: number) => {
+      playBidSound();
+      const updatedBids = [...auctionBids];
+      updatedBids[seat] = bid;
+      setAuctionBids(updatedBids);
+      setAuctionHighestBid(bid);
+      setAuctionHighestBidder(seat);
+
+      const activeSeats = ([0, 1, 2, 3] as SeatIndex[]).filter((s) => !auctionPassed[s]);
+      if (bid >= MAX_BID || activeSeats.length === 1) {
+        // Max bid 10 reached or sole remaining bidder -> wins immediately!
+        setAuctionWinner(seat);
+        setCurrentTurn(seat);
+        schedule(() => {
+          setPhase('trumpSelect');
+        }, 380);
+        return;
+      }
+
+      setCurrentTurn(nextActiveSeat(seat, auctionPassed));
+      setTimeLeft(BID_TIMEOUT_SEC);
+    },
+    [auctionBids, auctionPassed, schedule],
+  );
+
+  const getMinBidForSeat = useCallback(
+    (seat: SeatIndex) => {
+      if (
+        settings.gameMode === 'trumpAuction' &&
+        auctionWinner === seat &&
+        auctionHighestBid !== null
+      ) {
+        return Math.max(MIN_BID, auctionHighestBid);
+      }
+      return MIN_BID;
+    },
+    [auctionHighestBid, auctionWinner, settings.gameMode],
+  );
 
   const placeBid = useCallback(
     (seat: SeatIndex, bid: number) => {
@@ -188,48 +372,126 @@ export default function App() {
         const allBid = updated.every((p) => p.bid !== null);
         if (allBid) {
           schedule(() => {
-            setCurrentTurn(nextSeat(dealer));
+            // In Trump Auction mode, auction winner leads Trick 1; otherwise player right of dealer
+            const leadSeat =
+              settings.gameMode === 'trumpAuction' && auctionWinner !== null
+                ? auctionWinner
+                : nextSeat(dealer);
+            setCurrentTurn(leadSeat);
             setPhase('playing');
           }, 340);
         } else {
           setCurrentTurn(nextSeat(seat));
+          setTimeLeft(BID_TIMEOUT_SEC);
         }
         return updated;
       });
     },
-    [dealer, schedule],
+    [auctionWinner, dealer, schedule, settings.gameMode],
   );
 
-  // Automatic AI bidding turn
+  // Automatic AI Trump Auction turn
+  useEffect(() => {
+    if (phase !== 'trumpAuction') return;
+    const active = players[currentTurn];
+    if (!active || active.isHuman || auctionPassed[currentTurn]) return;
+
+    const timer = window.setTimeout(() => {
+      const action = computeAITrumpAuctionAction(
+        active.hand,
+        auctionHighestBid,
+        settings.difficulty,
+      );
+      if (action === 'pass') {
+        handleAuctionPass(active.id);
+      } else {
+        handleAuctionBid(active.id, action);
+      }
+    }, 620);
+    return () => window.clearTimeout(timer);
+  }, [
+    phase,
+    currentTurn,
+    players,
+    auctionPassed,
+    auctionHighestBid,
+    settings.difficulty,
+    handleAuctionPass,
+    handleAuctionBid,
+  ]);
+
+  // Automatic AI Trump Suit Selection
+  useEffect(() => {
+    if (phase !== 'trumpSelect') return;
+    const winnerSeat = auctionWinner ?? auctionHighestBidder;
+    if (winnerSeat === null) return;
+    const winner = players[winnerSeat];
+    if (!winner || winner.isHuman) return;
+
+    const timer = window.setTimeout(() => {
+      const chosen = chooseAITrumpSuit(winner.hand);
+      handleSelectTrump(chosen, winner.id, auctionHighestBid ?? 5);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [phase, auctionWinner, auctionHighestBidder, auctionHighestBid, players, handleSelectTrump]);
+
+  // Automatic AI regular 2–10 bidding turn
   useEffect(() => {
     if (phase !== 'bidding') return;
     const active = players[currentTurn];
     if (!active || active.isHuman || active.bid !== null) return;
 
     const timer = window.setTimeout(() => {
-      const bid = computeAIBid(active.hand, settings.difficulty);
+      const minBid = getMinBidForSeat(active.id);
+      const bid = computeAIBid(active.hand, settings.difficulty, trumpSuit, minBid);
       placeBid(active.id, bid);
-    }, 460);
+    }, 480);
     return () => window.clearTimeout(timer);
-  }, [phase, currentTurn, players, settings.difficulty, placeBid]);
+  }, [phase, currentTurn, players, settings.difficulty, trumpSuit, getMinBidForSeat, placeBid]);
+
+  // 8-second countdown timer for human turns in Trump Auction & Regular 2–10 Bidding
+  const isHumanTimedTurn =
+    (phase === 'trumpAuction' && currentTurn === 0 && !auctionPassed[0]) ||
+    (phase === 'bidding' && currentTurn === 0 && players[0].bid === null);
+
+  useEffect(() => {
+    if (!isHumanTimedTurn) return;
+    const id = window.setTimeout(() => {
+      if (timeLeft <= 1) {
+        setTimeLeft(0);
+        if (phase === 'trumpAuction') {
+          showBanner('Time up — auto-passed', 1300);
+          handleAuctionPass(0);
+        } else if (phase === 'bidding') {
+          const fallbackBid = getMinBidForSeat(0);
+          showBanner(`Time up — called ${fallbackBid}`, 1300);
+          placeBid(0, fallbackBid);
+        }
+      } else {
+        setTimeLeft((t) => Math.max(0, t - 1));
+      }
+    }, 1000);
+    return () => window.clearTimeout(id);
+  }, [isHumanTimedTurn, timeLeft, phase, handleAuctionPass, getMinBidForSeat, placeBid, showBanner]);
 
   const finishTrick = useCallback(
     (completedTrick: PlayedCard[], playersSnapshot: Player[]) => {
-      const winnerSeat = getTrickWinner(completedTrick);
+      const winnerSeat = getTrickWinner(completedTrick, trumpSuit);
       const winner = playersSnapshot[winnerSeat];
       const leadSuit = completedTrick[0].card.suit;
       const winningPlay = completedTrick.find((p) => p.seat === winnerSeat)!;
-      const wasTrumped = leadSuit !== 'S' && winningPlay.card.suit === 'S';
+      const wasTrumped = leadSuit !== trumpSuit && winningPlay.card.suit === trumpSuit;
+      const tMeta = SUIT_META[trumpSuit];
 
       setTrickWinner(winnerSeat);
       setPhase('trickEnd');
       setStatusBanner(
         winner.isHuman
           ? wasTrumped
-            ? 'You trumped & won!'
+            ? `You trumped (${tMeta.symbol}) & won!`
             : 'You won the trick!'
           : wasTrumped
-            ? `${winner.name} trumped!`
+            ? `${winner.name} trumped (${tMeta.symbol})!`
             : `${winner.name} won`,
       );
       playTrickWinSound(winner.isHuman);
@@ -239,7 +501,6 @@ export default function App() {
       );
       setPlayers(updatedPlayers);
 
-      // Pause to admire winning card, then sweep cards toward winner
       schedule(() => {
         setSweeping(true);
       }, 760);
@@ -258,9 +519,8 @@ export default function App() {
           return;
         }
 
-        // Compute round scores
         const entries = updatedPlayers.map((p) => {
-          const bid = p.bid ?? 1;
+          const bid = p.bid ?? MIN_BID;
           const rScore = calculateRoundScore(bid, p.tricksWon);
           const totalScore = addScore(p.totalScore, rScore);
           return {
@@ -282,6 +542,9 @@ export default function App() {
         const summary: RoundSummary = {
           round,
           dealer,
+          trumpSuit,
+          auctionWinner,
+          auctionBid: auctionHighestBid,
           entries,
         };
 
@@ -290,7 +553,6 @@ export default function App() {
 
         const humanEntry = entries[0];
         if (round >= settings.totalRounds) {
-          // End of match!
           const sorted = [...finalPlayers].sort((a, b) => b.totalScore - a.totalScore);
           const didHumanWin = sorted[0].isHuman;
           setStats((prev) => {
@@ -326,13 +588,13 @@ export default function App() {
         }
       }, 1150);
     },
-    [dealer, round, schedule, settings.totalRounds],
+    [auctionHighestBid, auctionWinner, dealer, round, schedule, settings.totalRounds, trumpSuit],
   );
 
   const playCard = useCallback(
     (seat: SeatIndex, card: Card) => {
       const leadSuit = trick.length > 0 ? trick[0].card.suit : card.suit;
-      const isTrumpPlay = card.suit === 'S' && trick.length > 0 && leadSuit !== 'S';
+      const isTrumpPlay = card.suit === trumpSuit && trick.length > 0 && leadSuit !== trumpSuit;
       playCardSound(isTrumpPlay);
 
       setSelectedCardId(null);
@@ -356,7 +618,7 @@ export default function App() {
         setCurrentTurn(nextSeat(seat));
       }
     },
-    [finishTrick, playedIds, players, trick],
+    [finishTrick, playedIds, players, trick, trumpSuit],
   );
 
   // Automatic AI card play
@@ -374,32 +636,35 @@ export default function App() {
         myPlayer: active,
         players,
         difficulty: settings.difficulty,
+        trumpSuit,
       });
       playCard(active.id, chosen);
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [phase, currentTurn, players, trick, playedIds, settings.difficulty, playCard]);
+  }, [phase, currentTurn, players, trick, playedIds, settings.difficulty, trumpSuit, playCard]);
 
   const human = players[0];
   const isHumanTurn = phase === 'playing' && currentTurn === 0;
+  const isPreviewHandPhase =
+    phase === 'trumpAuction' || phase === 'trumpSelect' || phase === 'bidding';
+
   const legalMoves = useMemo(() => {
     if (!isHumanTurn) return [];
-    return getLegalMoves(human.hand, trick);
-  }, [isHumanTurn, human.hand, trick]);
+    return getLegalMoves(human.hand, trick, trumpSuit);
+  }, [isHumanTurn, human.hand, trick, trumpSuit]);
 
   const legalIds = useMemo(() => new Set(legalMoves.map((c) => c.id)), [legalMoves]);
 
   const handleCardPress = useCallback(
     (card: Card) => {
-      if (phase === 'bidding') {
-        // Gentle preview lift while deciding bid
+      if (isPreviewHandPhase) {
         setSelectedCardId((cur) => (cur === card.id ? null : card.id));
         return;
       }
       if (!isHumanTurn) return;
 
-      const illegalInfo = explainIllegalMove(card, human.hand, trick);
+      const illegalInfo = explainIllegalMove(card, human.hand, trick, trumpSuit);
       if (illegalInfo) {
         showIllegalFeedback(card.id, illegalInfo);
         return;
@@ -414,10 +679,11 @@ export default function App() {
       playCard(0, card);
     },
     [
-      phase,
+      isPreviewHandPhase,
       isHumanTurn,
       human.hand,
       trick,
+      trumpSuit,
       showIllegalFeedback,
       settings.tapMode,
       selectedCardId,
@@ -429,19 +695,19 @@ export default function App() {
     if (!isHumanTurn || !selectedCardId) return;
     const card = human.hand.find((c) => c.id === selectedCardId);
     if (!card) return;
-    const illegalInfo = explainIllegalMove(card, human.hand, trick);
+    const illegalInfo = explainIllegalMove(card, human.hand, trick, trumpSuit);
     if (illegalInfo) {
       showIllegalFeedback(card.id, illegalInfo);
       return;
     }
     playCard(0, card);
-  }, [isHumanTurn, selectedCardId, human.hand, trick, showIllegalFeedback, playCard]);
+  }, [isHumanTurn, selectedCardId, human.hand, trick, trumpSuit, showIllegalFeedback, playCard]);
 
   const handleNextRound = useCallback(() => {
     const nextRoundNum = round + 1;
     const nextRoundDealer = nextSeat(dealer);
-    dealFreshRound(nextRoundNum, nextRoundDealer, players);
-  }, [dealFreshRound, dealer, players, round]);
+    dealFreshRound(nextRoundNum, nextRoundDealer, players, settings.gameMode);
+  }, [dealFreshRound, dealer, players, round, settings.gameMode]);
 
   const handleMainMenu = useCallback(() => {
     clearTimers();
@@ -450,10 +716,23 @@ export default function App() {
     setPhase('menu');
   }, [clearTimers]);
 
-  // Contextual turn prompt for the human player
+  const trumpMeta = SUIT_META[trumpSuit];
+
   const turnPrompt = useMemo(() => {
+    if (phase === 'trumpAuction') {
+      return currentTurn === 0
+        ? `Your turn · Bid 5+ or Pass (${timeLeft}s)`
+        : `${players[currentTurn].name} is bidding for trump…`;
+    }
+    if (phase === 'trumpSelect') {
+      return currentTurn === 0
+        ? 'Choose the trump suit'
+        : `${players[currentTurn].name} is choosing trump…`;
+    }
     if (phase === 'bidding') {
-      return currentTurn === 0 ? 'Choose your call' : `${players[currentTurn].name} is calling…`;
+      return currentTurn === 0
+        ? `Call ${getMinBidForSeat(0)}–${MAX_BID} (${timeLeft}s)`
+        : `${players[currentTurn].name} is calling…`;
     }
     if (phase === 'playing') {
       if (currentTurn === 0) {
@@ -462,15 +741,29 @@ export default function App() {
         const meta = SUIT_META[leadSuit];
         const hasLead = human.hand.some((c) => c.suit === leadSuit);
         if (hasLead) return `Your turn · Follow ${meta.plural} ${meta.symbol}`;
-        const hasSpade = human.hand.some((c) => c.suit === 'S');
-        return hasSpade ? 'Your turn · Play Spade ♠ or beat' : 'Your turn · Play any card';
+        const hasTrump = human.hand.some((c) => c.suit === trumpSuit);
+        return hasTrump
+          ? `Your turn · Trump ${trumpMeta.symbol} or beat`
+          : 'Your turn · Play any card';
       }
       return `${players[currentTurn].name}'s turn`;
     }
     return '';
-  }, [phase, currentTurn, players, trick, human.hand]);
+  }, [
+    phase,
+    currentTurn,
+    timeLeft,
+    players,
+    getMinBidForSeat,
+    trick,
+    human.hand,
+    trumpSuit,
+    trumpMeta.symbol,
+  ]);
 
   const isInGame = phase !== 'menu';
+  const isAuctionPhase = phase === 'trumpAuction' || phase === 'trumpSelect';
+  const hideCenterOverlay = phase === 'trumpAuction' || phase === 'trumpSelect' || phase === 'bidding';
 
   return (
     <div className="app-shell">
@@ -498,9 +791,20 @@ export default function App() {
                   {round}/{settings.totalRounds}
                 </strong>
               </div>
-              <div className="hud-pill trump-pill" title="Spades are always trump">
-                <SuitGlyph suit="S" size={14} />
-                <span>Trump</span>
+              <div
+                className={`hud-pill trump-pill ${
+                  trumpDecided && trumpMeta.isRed ? 'is-red-trump' : ''
+                }`}
+                title={trumpDecided ? `${trumpMeta.plural} are trump` : 'Trump pending auction'}
+              >
+                {trumpDecided ? (
+                  <>
+                    <SuitGlyph suit={trumpSuit} size={14} />
+                    <span>Trump</span>
+                  </>
+                ) : (
+                  <span>? Trump</span>
+                )}
               </div>
             </div>
 
@@ -578,9 +882,14 @@ export default function App() {
               <SeatBadge
                 player={players[2]}
                 position="top"
-                isActive={(phase === 'bidding' || phase === 'playing') && currentTurn === 2}
+                isActive={(isAuctionPhase || phase === 'bidding' || phase === 'playing') && currentTurn === 2}
                 isDealer={dealer === 2}
                 isBidding={phase === 'bidding'}
+                isAuctionPhase={isAuctionPhase}
+                auctionPassed={auctionPassed[2]}
+                auctionBid={auctionBids[2]}
+                isAuctionWinner={auctionWinner === 2}
+                trumpSuit={trumpSuit}
                 isTrickWinner={trickWinner === 2}
               />
             </div>
@@ -590,9 +899,14 @@ export default function App() {
                 <SeatBadge
                   player={players[3]}
                   position="left"
-                  isActive={(phase === 'bidding' || phase === 'playing') && currentTurn === 3}
+                  isActive={(isAuctionPhase || phase === 'bidding' || phase === 'playing') && currentTurn === 3}
                   isDealer={dealer === 3}
                   isBidding={phase === 'bidding'}
+                  isAuctionPhase={isAuctionPhase}
+                  auctionPassed={auctionPassed[3]}
+                  auctionBid={auctionBids[3]}
+                  isAuctionWinner={auctionWinner === 3}
+                  trumpSuit={trumpSuit}
                   isTrickWinner={trickWinner === 3}
                 />
               </div>
@@ -603,13 +917,40 @@ export default function App() {
                   trickWinner={trickWinner}
                   sweeping={sweeping}
                   trickNumber={trickNumber}
+                  trumpSuit={trumpSuit}
                   statusBanner={statusBanner}
+                  hideIdleMark={hideCenterOverlay}
                 />
+
+                {phase === 'trumpAuction' && currentTurn === 0 && !auctionPassed[0] && (
+                  <TrumpAuctionPanel
+                    round={round}
+                    highestBid={auctionHighestBid}
+                    highestBidderName={
+                      auctionHighestBidder !== null ? players[auctionHighestBidder].name : null
+                    }
+                    timeLeft={timeLeft}
+                    onBid={(b) => handleAuctionBid(0, b)}
+                    onPass={() => handleAuctionPass(0)}
+                  />
+                )}
+
+                {phase === 'trumpSelect' && currentTurn === 0 && (
+                  <TrumpSelectPanel
+                    hand5={human.hand}
+                    winningBid={auctionHighestBid ?? 5}
+                    onSelect={(suit) => handleSelectTrump(suit, 0, auctionHighestBid ?? 5)}
+                  />
+                )}
 
                 {phase === 'bidding' && currentTurn === 0 && (
                   <BiddingPanel
                     hand={human.hand}
                     round={round}
+                    trumpSuit={trumpSuit}
+                    minBid={getMinBidForSeat(0)}
+                    isAuctionWinner={auctionWinner === 0 && auctionHighestBid !== null}
+                    timeLeft={timeLeft}
                     onBid={(b) => placeBid(0, b)}
                     onRedeal={handleRedeal}
                   />
@@ -620,9 +961,14 @@ export default function App() {
                 <SeatBadge
                   player={players[1]}
                   position="right"
-                  isActive={(phase === 'bidding' || phase === 'playing') && currentTurn === 1}
+                  isActive={(isAuctionPhase || phase === 'bidding' || phase === 'playing') && currentTurn === 1}
                   isDealer={dealer === 1}
                   isBidding={phase === 'bidding'}
+                  isAuctionPhase={isAuctionPhase}
+                  auctionPassed={auctionPassed[1]}
+                  auctionBid={auctionBids[1]}
+                  isAuctionWinner={auctionWinner === 1}
+                  trumpSuit={trumpSuit}
                   isTrickWinner={trickWinner === 1}
                 />
               </div>
@@ -635,9 +981,14 @@ export default function App() {
               <SeatBadge
                 player={human}
                 position="bottom"
-                isActive={(phase === 'bidding' || phase === 'playing') && currentTurn === 0}
+                isActive={(isAuctionPhase || phase === 'bidding' || phase === 'playing') && currentTurn === 0}
                 isDealer={dealer === 0}
                 isBidding={phase === 'bidding'}
+                isAuctionPhase={isAuctionPhase}
+                auctionPassed={auctionPassed[0]}
+                auctionBid={auctionBids[0]}
+                isAuctionWinner={auctionWinner === 0}
+                trumpSuit={trumpSuit}
                 isTrickWinner={trickWinner === 0}
               />
               {turnPrompt && (
@@ -651,7 +1002,8 @@ export default function App() {
               hand={human.hand}
               legalIds={legalIds}
               isMyTurn={isHumanTurn}
-              isBidding={phase === 'bidding'}
+              isBidding={isPreviewHandPhase}
+              trumpSuit={trumpDecided ? trumpSuit : 'S'}
               tapMode={settings.tapMode}
               selectedCardId={selectedCardId}
               shakingCardId={shakingCardId}

@@ -42,10 +42,34 @@ export const StartScreen: React.FC<StartScreenProps> = ({
 
         <h1 className="brand-title">Call Break</h1>
         <p className="brand-subtitle">
-          Spades trump all. Bid sharply, beat the trick, take the table.
+          {settings.gameMode === 'trumpAuction'
+            ? 'Bid 5+ on your first 5 cards to pick trump, then take the table.'
+            : 'Spades trump all. Bid 2–10 sharply, beat the trick, take the table.'}
         </p>
 
         <div className="start-options-card">
+          <div className="start-option-row">
+            <span className="start-option-label">Mode</span>
+            <div className="segmented-control compact">
+              <button
+                type="button"
+                id="mode-auction"
+                className={settings.gameMode === 'trumpAuction' ? 'active' : ''}
+                onClick={() => onUpdateSettings({ gameMode: 'trumpAuction' })}
+              >
+                Trump Auction
+              </button>
+              <button
+                type="button"
+                id="mode-classic"
+                className={settings.gameMode === 'classic' ? 'active' : ''}
+                onClick={() => onUpdateSettings({ gameMode: 'classic' })}
+              >
+                Classic ♠
+              </button>
+            </div>
+          </div>
+
           <div className="start-option-row">
             <span className="start-option-label">Rounds</span>
             <div className="segmented-control compact">

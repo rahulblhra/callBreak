@@ -1,6 +1,6 @@
 import React from 'react';
 import type { GamePhase, Player, RoundSummary } from '../game/types';
-import { formatScore } from '../game/engine';
+import { formatScore, SUIT_META } from '../game/engine';
 
 interface ScoreboardModalProps {
   phase: GamePhase;
@@ -39,8 +39,8 @@ export const ScoreboardModal: React.FC<ScoreboardModalProps> = ({
             <span className="modal-kicker">
               {isGameEnd
                 ? `Final Results · ${totalRounds} Rounds`
-                : isRoundEnd
-                  ? `Round ${currentRound} of ${totalRounds} Complete`
+                : isRoundEnd && latestRound
+                  ? `Round ${currentRound}/${totalRounds} · Trump ${SUIT_META[latestRound.trumpSuit].symbol}`
                   : `Match Standings · Round ${currentRound}/${totalRounds}`}
             </span>
             <h2 className="modal-title">
@@ -135,7 +135,12 @@ export const ScoreboardModal: React.FC<ScoreboardModalProps> = ({
                 ) : (
                   history.map((r) => (
                     <tr key={r.round}>
-                      <td className="rd-cell">R{r.round}</td>
+                      <td className="rd-cell">
+                        R{r.round}{' '}
+                        <span className={SUIT_META[r.trumpSuit].isRed ? 'suit-red-inline' : ''}>
+                          {SUIT_META[r.trumpSuit].symbol}
+                        </span>
+                      </td>
                       {r.entries.map((e) => {
                         const made = e.roundScore >= 0;
                         return (

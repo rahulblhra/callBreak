@@ -4,6 +4,7 @@ const SETTINGS_KEY = 'callbreak_settings_v1';
 const STATS_KEY = 'callbreak_stats_v1';
 
 export const DEFAULT_SETTINGS: GameSettings = {
+  gameMode: 'trumpAuction',
   totalRounds: 5,
   difficulty: 'standard',
   soundEnabled: true,
@@ -24,6 +25,7 @@ export function loadSettings(): GameSettings {
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<GameSettings>;
     return {
+      gameMode: parsed.gameMode === 'classic' ? 'classic' : 'trumpAuction',
       totalRounds: parsed.totalRounds === 3 ? 3 : 5,
       difficulty:
         parsed.difficulty === 'casual' || parsed.difficulty === 'sharp'

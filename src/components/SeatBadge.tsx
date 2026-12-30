@@ -1,6 +1,6 @@
 import React from 'react';
-import type { Player } from '../game/types';
-import { formatScore } from '../game/engine';
+import type { Player, Suit } from '../game/types';
+import { formatScore, SUIT_META } from '../game/engine';
 
 interface SeatBadgeProps {
   player: Player;
@@ -8,6 +8,11 @@ interface SeatBadgeProps {
   isActive: boolean;
   isDealer: boolean;
   isBidding: boolean;
+  isAuctionPhase?: boolean;
+  auctionPassed?: boolean;
+  auctionBid?: number | null;
+  isAuctionWinner?: boolean;
+  trumpSuit?: Suit;
   isTrickWinner?: boolean;
 }
 
@@ -17,6 +22,11 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
   isActive,
   isDealer,
   isBidding,
+  isAuctionPhase = false,
+  auctionPassed = false,
+  auctionBid = null,
+  isAuctionWinner = false,
+  trumpSuit = 'S',
   isTrickWinner = false,
 }) => {
   const metBid = player.bid !== null && player.tricksWon >= player.bid;
@@ -29,6 +39,40 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
 
   const cardCount = player.hand.length;
   const stackCount = Math.min(cardCount, position === 'top' ? 5 : 3);
+  const trumpMeta = SUIT_META[trumpSuit];
+
+  let statusContent: React.ReactNode;
+  if (isAuctionPhase) {
+    if (auctionPassed) {
+      statusContent = <span className="seat-pill is-passed">Pass</span>;
+    } else if (auctionBid !== null) {
+      statusContent = (
+        <span className="seat-pill auction-pill">
+          Bid {auctionBid}
+        </span>
+      );
+    } else {
+      statusContent = (
+        <span className={`seat-pill ${isActive ? 'pulse' : ''}`}>
+          {isActive ? 'Auction…' : 'Wait'}
+        </span>
+      );
+    }
+  } else if (player.bid === null) {
+    statusContent = (
+      <span className={`seat-pill ${isBidding && isActive ? 'pulse' : ''}`}>
+        {isBidding && isActive ? 'Calling…' : isAuctionWinner && auctionBid ? `Min ${auctionBid}` : 'Wait'}
+      </span>
+    );
+  } else {
+    statusContent = (
+      <span className={`seat-pill bid-meter ${metBid ? 'is-met' : ''}`}>
+        <span className="meter-won">{player.tricksWon}</span>
+        <span className="meter-sep">/</span>
+        <span className="meter-bid">{player.bid}</span>
+      </span>
+    );
+  }
 
   return (
     <div
@@ -38,6 +82,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
         isActive ? 'is-active' : '',
         isTrickWinner ? 'is-winner' : '',
         metBid ? 'met-bid' : '',
+        isAuctionPhase && auctionPassed ? 'is-auction-out' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -50,6 +95,14 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
               D
             </span>
           )}
+          {isAuctionWinner && !isAuctionPhase && (
+            <span
+              className={`trump-owner-chip ${trumpMeta.isRed ? 'is-red' : 'is-black'}`}
+              title={`Chose ${trumpMeta.plural} as trump`}
+            >
+              {trumpMeta.symbol}
+            </span>
+          )}
         </div>
 
         <div className="seat-info">
@@ -60,17 +113,7 @@ export const SeatBadge: React.FC<SeatBadgeProps> = ({
             )}
           </div>
           <div className="seat-stats-row">
-            {player.bid === null ? (
-              <span className={`seat-pill ${isBidding && isActive ? 'pulse' : ''}`}>
-                {isBidding && isActive ? 'Calling…' : 'Wait'}
-              </span>
-            ) : (
-              <span className={`seat-pill bid-meter ${metBid ? 'is-met' : ''}`}>
-                <span className="meter-won">{player.tricksWon}</span>
-                <span className="meter-sep">/</span>
-                <span className="meter-bid">{player.bid}</span>
-              </span>
-            )}
+            {statusContent}
             {position === 'bottom' && (
               <span className="seat-score-mini bottom-score">
                 {formatScore(player.totalScore)} pts

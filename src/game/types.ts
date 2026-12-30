@@ -13,6 +13,8 @@ export type SeatIndex = 0 | 1 | 2 | 3;
 // 0 = South (Human), 1 = East, 2 = North, 3 = West
 // Counter-clockwise play order: 0 -> 1 -> 2 -> 3 -> 0
 
+export type GameMode = 'classic' | 'trumpAuction';
+
 export type Difficulty = 'casual' | 'standard' | 'sharp';
 
 export type TapMode = 'instant' | 'confirm';
@@ -38,6 +40,9 @@ export interface PlayedCard {
 export interface RoundSummary {
   round: number;
   dealer: SeatIndex;
+  trumpSuit: Suit;
+  auctionWinner: SeatIndex | null;
+  auctionBid: number | null;
   entries: Array<{
     seat: SeatIndex;
     name: string;
@@ -50,7 +55,8 @@ export interface RoundSummary {
 
 export type GamePhase =
   | 'menu'
-  | 'dealing'
+  | 'trumpAuction'
+  | 'trumpSelect'
   | 'bidding'
   | 'playing'
   | 'trickEnd'
@@ -63,6 +69,7 @@ export interface IllegalMoveInfo {
 }
 
 export interface GameSettings {
+  gameMode: GameMode;
   totalRounds: 3 | 5;
   difficulty: Difficulty;
   soundEnabled: boolean;

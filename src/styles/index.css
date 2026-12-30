@@ -1826,3 +1826,246 @@ button:focus-visible {
     font-size: 0.96rem;
   }
 }
+
+/* =====================================================================
+   Trump Auction, Trump Selector, Timer & Dynamic Trump Styles
+   ===================================================================== */
+
+.trump-pill.is-red-trump {
+  color: #f4979a;
+  border-color: rgba(240, 130, 120, 0.38);
+}
+
+.seat-pill.is-passed {
+  color: var(--cream-dim);
+  opacity: 0.72;
+  font-style: italic;
+}
+
+.seat-pill.auction-pill {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(217, 180, 91, 0.2);
+  color: var(--gold-bright);
+  line-height: 1.25;
+}
+
+.seat-badge.is-auction-out .seat-card {
+  opacity: 0.62;
+}
+
+.trump-owner-chip {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fdfaf2;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid #092419;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.trump-owner-chip.is-red {
+  color: var(--suit-red);
+}
+
+.trump-owner-chip.is-black {
+  color: var(--suit-black);
+}
+
+/* Countdown Timer inside Auction & Bidding Panels */
+.timer-bar-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  margin-bottom: 9px;
+}
+
+.timer-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold), var(--gold-bright));
+  transition: width 0.9s linear, background 0.2s ease;
+}
+
+.timer-bar-fill.is-urgent {
+  background: linear-gradient(90deg, #e0534f, #ff8f87);
+}
+
+.timer-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(217, 180, 91, 0.16);
+  border: 1px solid var(--gold-hairline);
+  color: var(--gold-bright);
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.timer-badge.is-urgent {
+  background: rgba(224, 83, 79, 0.24);
+  border-color: rgba(240, 130, 120, 0.65);
+  color: #ffc5bf;
+  animation: softPulse 0.65s ease-in-out infinite;
+}
+
+.auction-status-line {
+  margin-bottom: 9px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.72rem;
+  color: var(--cream-muted);
+  text-align: center;
+}
+
+.auction-status-line strong {
+  color: var(--gold-bright);
+}
+
+/* 3x2 grid for 5..10 trump auction */
+.auction-bid-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+/* 3x3 grid for 2..10 regular call bidding */
+.bid-grid.bid-grid-9 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.bid-btn.is-disabled,
+.bid-btn:disabled {
+  opacity: 0.26;
+  cursor: not-allowed;
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+
+.pass-btn {
+  width: 100%;
+  margin-top: 9px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--cream);
+  font-size: 0.86rem;
+  font-weight: 700;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.pass-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.pass-btn:active {
+  transform: scale(0.96);
+}
+
+/* Trump Suit Picker (4 large thumb-friendly suit buttons) */
+.trump-suit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.trump-suit-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 12px 8px;
+  border-radius: 14px;
+  background: var(--card-ivory);
+  border: 2px solid var(--card-ivory-edge);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition: transform 0.14s var(--ease-out), box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.trump-suit-btn.is-red {
+  color: var(--suit-red);
+}
+
+.trump-suit-btn.is-black {
+  color: var(--suit-black);
+}
+
+.trump-suit-btn.is-best {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 2px rgba(217, 180, 91, 0.38),
+    0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.trump-suit-btn:hover {
+  transform: translateY(-2px);
+}
+
+.trump-suit-btn:active {
+  transform: scale(0.95);
+}
+
+.trump-suit-name {
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-top: 2px;
+}
+
+.trump-suit-count {
+  font-size: 0.65rem;
+  font-weight: 600;
+  opacity: 0.68;
+}
+
+.suit-red-inline {
+  color: #f4979a;
+}
+
+/* Slightly taller compact mobile support for 3x3 bid grid */
+@media (max-height: 700px) and (max-width: 679px) {
+  .bidding-panel .bid-btn {
+    height: 36px;
+    font-size: 0.94rem;
+  }
+
+  .auction-status-line {
+    padding: 4px 7px;
+    margin-bottom: 7px;
+    font-size: 0.68rem;
+  }
+
+  .trump-suit-btn {
+    padding: 9px 6px;
+  }
+}
+
+/* Slight width bump on desktop for the 2-option Mode segmented control on StartScreen */
+@media (min-width: 390px) {
+  .start-options-card .segmented-control.compact {
+    min-width: 212px;
+  }
+}
+
+/* Ensure Trump Auction / Bidding overlays never crowd compact side badges */
+.bidding-panel {
+  max-width: 100%;
+}

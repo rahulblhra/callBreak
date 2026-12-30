@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type { Card, IllegalMoveInfo, TapMode } from '../game/types';
+import type { Card, IllegalMoveInfo, Suit, TapMode } from '../game/types';
 import { PlayingCard } from './PlayingCard';
 
 interface PlayerHandProps {
@@ -7,6 +7,7 @@ interface PlayerHandProps {
   legalIds: Set<string>;
   isMyTurn: boolean;
   isBidding: boolean;
+  trumpSuit?: Suit;
   tapMode: TapMode;
   selectedCardId: string | null;
   shakingCardId: string | null;
@@ -20,6 +21,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
   legalIds,
   isMyTurn,
   isBidding,
+  trumpSuit = 'S',
   tapMode,
   selectedCardId,
   shakingCardId,
@@ -111,6 +113,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                     <PlayingCard
                       card={card}
                       size="hand"
+                      isTrump={card.suit === trumpSuit}
                       isLegal={isLegal}
                       isSelected={isSelected}
                       isShaking={isShaking}
