@@ -12,7 +12,9 @@ import type {
 export const MIN_BID = 2;
 export const MAX_BID = 10;
 export const MIN_TRUMP_BID = 5;
-export const BID_TIMEOUT_SEC = 8;
+export const BID_TIMEOUT_SEC = 15;
+/** Seconds the human has to play a card before it is auto-played. */
+export const PLAY_TIMEOUT_SEC = 20;
 
 export const SUIT_ORDER: Suit[] = ['S', 'H', 'C', 'D'];
 

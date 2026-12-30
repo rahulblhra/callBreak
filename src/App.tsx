@@ -14,6 +14,7 @@ import type {
 import {
   addScore,
   BID_TIMEOUT_SEC,
+  PLAY_TIMEOUT_SEC,
   calculateRoundScore,
   chooseAICard,
   chooseAITrumpSuit,
@@ -449,7 +450,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [phase, currentTurn, players, settings.difficulty, trumpSuit, getMinBidForSeat, placeBid]);
 
-  // 8-second countdown timer for human turns in Trump Auction & Regular 2–10 Bidding
+  // 15-second countdown timer for human turns in Trump Auction & Regular 2–10 Bidding
   const isHumanTimedTurn =
     (phase === 'trumpAuction' && currentTurn === 0 && !auctionPassed[0]) ||
     (phase === 'bidding' && currentTurn === 0 && players[0].bid === null);
@@ -655,6 +656,25 @@ export default function App() {
   }, [isHumanTurn, human.hand, trick, trumpSuit]);
 
   const legalIds = useMemo(() => new Set(legalMoves.map((c) => c.id)), [legalMoves]);
+
+  // Auto-play for the human if no card is played within PLAY_TIMEOUT_SEC
+  useEffect(() => {
+    if (!isHumanTurn) return;
+    const timer = window.setTimeout(() => {
+      const chosen = chooseAICard({
+        hand: human.hand,
+        trick,
+        playedIds,
+        myPlayer: human,
+        players,
+        difficulty: settings.difficulty,
+        trumpSuit,
+      });
+      showBanner('Time up — card auto-played', 1300);
+      playCard(0, chosen);
+    }, PLAY_TIMEOUT_SEC * 1000);
+    return () => window.clearTimeout(timer);
+  }, [isHumanTurn, human, trick, playedIds, players, settings.difficulty, trumpSuit, playCard, showBanner]);
 
   const handleCardPress = useCallback(
     (card: Card) => {
