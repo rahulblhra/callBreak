@@ -18,6 +18,7 @@ interface PlayerHandProps {
 }
 
 interface DragState {
+  card: Card;
   id: string;
   pointerId: number;
   startX: number;
@@ -93,15 +94,86 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
   const radius = anglePerRad > 0 ? step / Math.sin(anglePerRad) : 0;
   const maxDrop = radius * (1 - Math.cos(maxAngleRad));
   const fanHeight = cardH + maxDrop + LIFT_ROOM_PX + 4;
-  const playThreshold = cardH * 0.55;
+  const playThreshold = Math.min(60, cardH * 0.5);
 
   const canDrag = isMyTurn && !isBidding;
+
+  // Keep latest callbacks/values in refs for window-level pointer listeners
+  const latestRef = useRef({ canDrag, playThreshold, onCardDrop });
+  useEffect(() => {
+    latestRef.current = { canDrag, playThreshold, onCardDrop };
+    if (!canDrag) dragRef.current = null;
+  }, [canDrag, playThreshold, onCardDrop]);
+
+  // Window-level pointer move/up/cancel avoids touch implicit-capture conflicts
+  // (where calling setPointerCapture on a parent div fires bubbling lostpointercapture
+  // from the child <button> and cancels the drag on mobile touchscreens).
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur || cur.pointerId !== e.pointerId) return;
+      if (!latestRef.current.canDrag) {
+        dragRef.current = null;
+        setDrag(null);
+        return;
+      }
+      const dx = e.clientX - cur.startX;
+      const dy = e.clientY - cur.startY;
+      if (!cur.active && Math.hypot(dx, dy) < DRAG_START_PX) return;
+      const next: DragState = { ...cur, dx, dy, active: true };
+      dragRef.current = next;
+      setDrag(next);
+    };
+
+    const onUp = (e: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur || cur.pointerId !== e.pointerId) return;
+      dragRef.current = null;
+      setDrag(null);
+      if (!cur.active) return; // plain tap -> handled by onClick
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 300);
+      const { canDrag: allowed, playThreshold: threshold, onCardDrop: drop } = latestRef.current;
+      if (allowed && -cur.dy >= threshold) drop(cur.card);
+    };
+
+    const onCancel = (e: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur || cur.pointerId !== e.pointerId) return;
+      dragRef.current = null;
+      setDrag(null);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+    };
+  }, []);
+
+  // Prevent mobile Safari / Chrome rubber-banding or scrolling while dragging a card
+  useEffect(() => {
+    const el = fanRef.current;
+    if (!el) return;
+    const onTouchMove = (e: TouchEvent) => {
+      if (dragRef.current) e.preventDefault();
+    };
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => el.removeEventListener('touchmove', onTouchMove);
+  }, []);
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent, card: Card) => {
       suppressClickRef.current = false;
-      if (!canDrag || e.button !== 0) return;
+      if (!canDrag) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       dragRef.current = {
+        card,
         id: card.id,
         pointerId: e.pointerId,
         startX: e.clientX,
@@ -113,58 +185,6 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
     },
     [canDrag],
   );
-
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent) => {
-      const cur = dragRef.current;
-      if (!canDrag || !cur || cur.pointerId !== e.pointerId) return;
-      const dx = e.clientX - cur.startX;
-      const dy = e.clientY - cur.startY;
-      if (!cur.active) {
-        if (Math.hypot(dx, dy) < DRAG_START_PX) return;
-        // Capture synchronously inside the event handler (never inside a state updater)
-        try {
-          (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
-        } catch {
-          // Ignore if the pointer is no longer active
-        }
-      }
-      const next: DragState = { ...cur, dx, dy, active: true };
-      dragRef.current = next;
-      setDrag(next);
-    },
-    [canDrag],
-  );
-
-  const handlePointerUp = useCallback(
-    (e: React.PointerEvent, card: Card) => {
-      const cur = dragRef.current;
-      if (!cur || cur.pointerId !== e.pointerId) return;
-      dragRef.current = null;
-      setDrag(null);
-      if (!cur.active) return; // plain tap -> handled by onClick
-      try {
-        (e.currentTarget as HTMLElement | null)?.releasePointerCapture?.(e.pointerId);
-      } catch {
-        // Ignore if capture was already released
-      }
-      suppressClickRef.current = true;
-      window.setTimeout(() => {
-        suppressClickRef.current = false;
-      }, 300);
-      if (canDrag && -cur.dy >= playThreshold) onCardDrop(card);
-    },
-    [canDrag, playThreshold, onCardDrop],
-  );
-
-  const handlePointerCancel = useCallback(() => {
-    dragRef.current = null;
-    setDrag(null);
-  }, []);
-
-  useEffect(() => {
-    if (!canDrag) dragRef.current = null;
-  }, [canDrag]);
 
   const activeDrag = canDrag && drag?.active ? drag : null;
   const selectedCard = selectedCardId ? hand.find((c) => c.id === selectedCardId) ?? null : null;
@@ -232,10 +252,6 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
               }`}
               style={{ transform, zIndex: isDragging ? 100 : isSelected ? 50 : idx + 1 }}
               onPointerDown={(e) => handlePointerDown(e, card)}
-              onPointerMove={handlePointerMove}
-              onPointerUp={(e) => handlePointerUp(e, card)}
-              onPointerCancel={handlePointerCancel}
-              onLostPointerCapture={handlePointerCancel}
             >
               <PlayingCard
                 card={card}
