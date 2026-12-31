@@ -657,10 +657,22 @@ export default function App() {
 
   const legalIds = useMemo(() => new Set(legalMoves.map((c) => c.id)), [legalMoves]);
 
-  // Auto-play for the human if no card is played within PLAY_TIMEOUT_SEC
+  // Visible countdown + auto-play for the human if no card is played within PLAY_TIMEOUT_SEC
+  const [playTimeLeft, setPlayTimeLeft] = useState<number>(PLAY_TIMEOUT_SEC);
+
+  // Reset the countdown whenever a turn starts or ends (so the bar mounts full next turn)
+  useEffect(() => {
+    setPlayTimeLeft(PLAY_TIMEOUT_SEC);
+  }, [isHumanTurn, trick]);
+
   useEffect(() => {
     if (!isHumanTurn) return;
     const timer = window.setTimeout(() => {
+      if (playTimeLeft > 1) {
+        setPlayTimeLeft((t) => Math.max(0, t - 1));
+        return;
+      }
+      setPlayTimeLeft(0);
       const chosen = chooseAICard({
         hand: human.hand,
         trick,
@@ -672,9 +684,9 @@ export default function App() {
       });
       showBanner('Time up — card auto-played', 1300);
       playCard(0, chosen);
-    }, PLAY_TIMEOUT_SEC * 1000);
+    }, 1000);
     return () => window.clearTimeout(timer);
-  }, [isHumanTurn, human, trick, playedIds, players, settings.difficulty, trumpSuit, playCard, showBanner]);
+  }, [isHumanTurn, playTimeLeft, human, trick, playedIds, players, settings.difficulty, trumpSuit, playCard, showBanner]);
 
   const handleCardPress = useCallback(
     (card: Card) => {
@@ -1013,10 +1025,27 @@ export default function App() {
               />
               {turnPrompt && (
                 <div className={`turn-prompt ${currentTurn === 0 ? 'is-you' : ''}`}>
-                  {turnPrompt}
+                  <span className="turn-prompt-text">{turnPrompt}</span>
+                  {isHumanTurn && (
+                    <span
+                      className={`timer-badge play-timer-badge ${playTimeLeft <= 5 ? 'is-urgent' : ''}`}
+                      aria-live="polite"
+                    >
+                      {playTimeLeft}s
+                    </span>
+                  )}
                 </div>
               )}
             </div>
+
+            {isHumanTurn && (
+              <div className="timer-bar-track play-timer-track" aria-hidden="true">
+                <div
+                  className={`timer-bar-fill ${playTimeLeft <= 5 ? 'is-urgent' : ''}`}
+                  style={{ width: `${(playTimeLeft / PLAY_TIMEOUT_SEC) * 100}%` }}
+                />
+              </div>
+            )}
 
             <PlayerHand
               hand={human.hand}

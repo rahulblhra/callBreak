@@ -975,6 +975,30 @@ button:focus-visible {
   color: var(--gold-bright);
 }
 
+.turn-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.turn-prompt-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.play-timer-badge {
+  flex-shrink: 0;
+  min-width: 0;
+  padding: 1px 6px;
+  font-size: 0.68rem;
+}
+
+.play-timer-track {
+  max-width: 420px;
+  margin: 4px auto 0;
+}
+
 .player-hand-shell {
   position: relative;
   width: 100%;
