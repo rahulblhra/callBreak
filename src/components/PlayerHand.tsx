@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Card, IllegalMoveInfo, Suit, TapMode } from '../game/types';
 import { PlayingCard } from './PlayingCard';
 
@@ -28,7 +28,7 @@ interface DragState {
 }
 
 /** Pixels the pointer must travel before a press becomes a drag. */
-const DRAG_START_PX = 8;
+const DRAG_START_PX = 12;
 /** Space above the fan so lifted / hovered cards are not clipped. */
 const LIFT_ROOM_PX = 20;
 
@@ -52,6 +52,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
   );
   const [cardSize, setCardSize] = useState<{ w: number; h: number }>({ w: 70, h: 98 });
   const [drag, setDrag] = useState<DragState | null>(null);
+  const dragRef = useRef<DragState | null>(null);
   const suppressClickRef = useRef(false);
 
   // Measure available width and the real (CSS-driven) card size
@@ -98,8 +99,9 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent, card: Card) => {
+      suppressClickRef.current = false;
       if (!canDrag || e.button !== 0) return;
-      setDrag({
+      dragRef.current = {
         id: card.id,
         pointerId: e.pointerId,
         startX: e.clientX,
@@ -107,45 +109,67 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
         dx: 0,
         dy: 0,
         active: false,
-      });
+      };
     },
     [canDrag],
   );
 
-  const handlePointerMove = useCallback((e: React.PointerEvent) => {
-    setDrag((cur) => {
-      if (!cur || cur.pointerId !== e.pointerId) return cur;
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent) => {
+      const cur = dragRef.current;
+      if (!canDrag || !cur || cur.pointerId !== e.pointerId) return;
       const dx = e.clientX - cur.startX;
       const dy = e.clientY - cur.startY;
       if (!cur.active) {
-        if (Math.hypot(dx, dy) < DRAG_START_PX) return cur;
-        // Only capture once it is a real drag so normal taps/clicks still work
-        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+        if (Math.hypot(dx, dy) < DRAG_START_PX) return;
+        // Capture synchronously inside the event handler (never inside a state updater)
+        try {
+          (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
+        } catch {
+          // Ignore if the pointer is no longer active
+        }
       }
-      return { ...cur, dx, dy, active: true };
-    });
-  }, []);
+      const next: DragState = { ...cur, dx, dy, active: true };
+      dragRef.current = next;
+      setDrag(next);
+    },
+    [canDrag],
+  );
 
   const handlePointerUp = useCallback(
     (e: React.PointerEvent, card: Card) => {
-      const cur = drag;
+      const cur = dragRef.current;
       if (!cur || cur.pointerId !== e.pointerId) return;
+      dragRef.current = null;
       setDrag(null);
       if (!cur.active) return; // plain tap -> handled by onClick
+      try {
+        (e.currentTarget as HTMLElement | null)?.releasePointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore if capture was already released
+      }
       suppressClickRef.current = true;
       window.setTimeout(() => {
         suppressClickRef.current = false;
-      }, 0);
-      if (-cur.dy >= playThreshold) onCardDrop(card);
+      }, 300);
+      if (canDrag && -cur.dy >= playThreshold) onCardDrop(card);
     },
-    [drag, playThreshold, onCardDrop],
+    [canDrag, playThreshold, onCardDrop],
   );
 
-  const handlePointerCancel = useCallback(() => setDrag(null), []);
+  const handlePointerCancel = useCallback(() => {
+    dragRef.current = null;
+    setDrag(null);
+  }, []);
 
+  useEffect(() => {
+    if (!canDrag) dragRef.current = null;
+  }, [canDrag]);
+
+  const activeDrag = canDrag && drag?.active ? drag : null;
   const selectedCard = selectedCardId ? hand.find((c) => c.id === selectedCardId) ?? null : null;
-  const dragPastThreshold = !!drag?.active && -drag.dy >= playThreshold;
-  const dragCardLegal = !!drag && (isBidding || legalIds.has(drag.id));
+  const dragPastThreshold = !!activeDrag && -activeDrag.dy >= playThreshold;
+  const dragCardLegal = !!activeDrag && (isBidding || legalIds.has(activeDrag.id));
   const dragWillPlay = dragPastThreshold && dragCardLegal;
 
   return (
@@ -156,7 +180,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
         </div>
       )}
 
-      {isMyTurn && tapMode === 'confirm' && selectedCard && !illegalToast && !drag?.active && (
+      {isMyTurn && tapMode === 'confirm' && selectedCard && !illegalToast && !activeDrag && (
         <button
           type="button"
           id="confirm-play-btn"
@@ -167,7 +191,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
         </button>
       )}
 
-      {drag?.active && (
+      {activeDrag && (
         <div
           className={`drag-hint ${dragWillPlay ? 'is-ready' : ''} ${!dragCardLegal ? 'is-blocked' : ''}`}
           aria-hidden="true"
@@ -187,7 +211,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
           const isLegal = isBidding || !isMyTurn || legalIds.has(card.id);
           const isSelected = selectedCardId === card.id;
           const isShaking = shakingCardId === card.id;
-          const isDragging = drag?.active && drag.id === card.id;
+          const isDragging = !!activeDrag && activeDrag.id === card.id;
 
           const theta = (idx - mid) * anglePerRad;
           const x = fanWidth / 2 + radius * Math.sin(theta) - cardW / 2;
@@ -195,7 +219,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
           const angleDeg = (theta * 180) / Math.PI;
 
           const transform = isDragging
-            ? `translate(${x + drag!.dx}px, ${y + drag!.dy}px) rotate(0deg) scale(1.08)`
+            ? `translate(${x + activeDrag.dx}px, ${y + activeDrag.dy}px) rotate(0deg) scale(1.08)`
             : `translate(${x}px, ${y}px) rotate(${angleDeg}deg) translateY(calc(-1 * var(--lift, 0px)))`;
 
           return (
@@ -211,6 +235,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
               onPointerMove={handlePointerMove}
               onPointerUp={(e) => handlePointerUp(e, card)}
               onPointerCancel={handlePointerCancel}
+              onLostPointerCapture={handlePointerCancel}
             >
               <PlayingCard
                 card={card}
@@ -220,7 +245,10 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                 isSelected={isSelected}
                 isShaking={isShaking}
                 onClick={() => {
-                  if (suppressClickRef.current) return;
+                  if (suppressClickRef.current) {
+                    suppressClickRef.current = false;
+                    return;
+                  }
                   onCardPress(card);
                 }}
               />
