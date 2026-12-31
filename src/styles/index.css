@@ -42,7 +42,7 @@
   --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
 
   /* Card Sizing (Responsive) */
-  --hand-card-w: clamp(54px, 14.4vw, 88px);
+  --hand-card-w: clamp(60px, 19vw, 88px);
   --hand-card-h: calc(var(--hand-card-w) * 1.4);
   --trick-card-w: clamp(54px, 14vw, 82px);
   --trick-card-h: calc(var(--trick-card-w) * 1.4);
@@ -1042,67 +1042,85 @@ button:focus-visible {
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
 }
 
-.player-hand-rows {
+/* Single-line natural fan (positions/rotation computed in PlayerHand.tsx) */
+.player-hand-fan {
+  position: relative;
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.hand-row {
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-}
-
-/* Mobile Portrait 2-Row Staggered Hand: spacious & crystal-clear */
-.player-hand-rows.is-two-rows .hand-row-1 {
-  margin-top: calc(var(--hand-card-h) * -0.42);
-}
-
-.player-hand-rows.is-two-rows .hand-card-slot {
-  margin-left: calc(var(--hand-card-w) * -0.2);
-}
-
-.player-hand-rows.is-two-rows .hand-card-slot:first-child {
-  margin-left: 0;
-}
-
-/* Single Row Fan (Desktop & Endgame <= 7 cards) */
-.player-hand-rows.is-single-row {
-  min-height: calc(var(--hand-card-h) + 18px);
-  justify-content: flex-end;
-  padding-bottom: 4px;
-}
-
-.player-hand-rows.is-single-row .hand-card-slot {
-  margin-left: calc(var(--hand-card-w) * -0.44);
-  transform: translateY(var(--card-drop, 0px)) rotate(var(--card-angle, 0deg));
-  transform-origin: bottom center;
-}
-
-.player-hand-rows.is-single-row .hand-card-slot:first-child {
-  margin-left: 0;
 }
 
 .hand-card-slot {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: bottom center;
   transition: transform 0.18s var(--ease-out);
-  flex-shrink: 0;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .hand-card-slot.slot-selected {
-  transform: translateY(-16px) scale(1.05) rotate(0deg) !important;
+  --lift: 18px;
 }
 
 .hand-card-slot.slot-illegal {
-  transform: translateY(calc(var(--card-drop, 0px) + 6px)) rotate(var(--card-angle, 0deg));
+  --lift: -6px;
+}
+
+.hand-card-slot.slot-dragging {
+  transition: none;
+  cursor: grabbing;
+}
+
+.hand-card-slot.slot-dragging .playing-card {
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.55);
+}
+
+.hand-card-slot.slot-will-play .playing-card {
+  border-color: var(--gold-bright);
+  box-shadow:
+    0 0 0 2.5px var(--gold-bright),
+    0 0 22px rgba(236, 208, 132, 0.55),
+    0 16px 32px rgba(0, 0, 0, 0.55);
+}
+
+.player-hand-fan.is-my-turn .hand-card-slot:not(.slot-illegal) {
+  cursor: grab;
+}
+
+.drag-hint {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--gold-hairline);
+  color: var(--cream-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.drag-hint.is-ready {
+  background: var(--gold);
+  color: #181409;
+}
+
+.drag-hint.is-blocked {
+  background: #61191d;
+  border-color: rgba(240, 130, 120, 0.65);
+  color: #ffe8e6;
 }
 
 /* Subtle hover lift only on pointer devices */
 @media (hover: hover) {
-  .player-hand-rows.is-my-turn .hand-card-slot:not(.slot-illegal):hover {
-    transform: translateY(-14px) scale(1.03) rotate(0deg);
+  .player-hand-fan.is-my-turn .hand-card-slot:not(.slot-illegal):not(.slot-dragging):hover {
+    --lift: 14px;
     z-index: 45 !important;
   }
 }
@@ -1812,15 +1830,12 @@ button:focus-visible {
     padding: 0 24px 24px;
   }
 
-  .player-hand-rows.is-single-row .hand-card-slot {
-    margin-left: calc(var(--hand-card-w) * -0.34);
-  }
 }
 
 /* Very small portrait phones (e.g. 360x640, iPhone SE 375x667) */
 @media (max-height: 700px) and (max-width: 679px) {
   :root {
-    --hand-card-w: 50px;
+    --hand-card-w: 58px;
     --trick-card-w: 50px;
   }
 

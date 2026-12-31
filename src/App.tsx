@@ -735,6 +735,20 @@ export default function App() {
     playCard(0, card);
   }, [isHumanTurn, selectedCardId, human.hand, trick, trumpSuit, showIllegalFeedback, playCard]);
 
+  // Drag-and-drop play: a deliberate drag plays the card directly (no confirm step)
+  const handleCardDrop = useCallback(
+    (card: Card) => {
+      if (!isHumanTurn) return;
+      const illegalInfo = explainIllegalMove(card, human.hand, trick, trumpSuit);
+      if (illegalInfo) {
+        showIllegalFeedback(card.id, illegalInfo);
+        return;
+      }
+      playCard(0, card);
+    },
+    [isHumanTurn, human.hand, trick, trumpSuit, showIllegalFeedback, playCard],
+  );
+
   const handleNextRound = useCallback(() => {
     const nextRoundNum = round + 1;
     const nextRoundDealer = nextSeat(dealer);
@@ -1058,6 +1072,7 @@ export default function App() {
               shakingCardId={shakingCardId}
               illegalToast={illegalToast}
               onCardPress={handleCardPress}
+              onCardDrop={handleCardDrop}
               onConfirmSelected={handleConfirmSelected}
             />
           </section>
