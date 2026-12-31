@@ -135,21 +135,21 @@ export function nextSeat(seat: SeatIndex): SeatIndex {
 
 /**
  * Redeal eligibility:
- * A player may request a redeal if they hold NO cards of the active trump suit
- * OR NO face cards (J, Q, K, A).
+ * A player may request a redeal only if they hold NO cards of the active trump suit
+ * AND NO face cards (J, Q, K, A).
  */
 export function isEligibleForRedeal(
   hand: Card[],
   trumpSuit: Suit = 'S',
 ): { eligible: boolean; reason: string | null } {
   const hasTrump = hand.some((c) => c.suit === trumpSuit);
-  if (!hasTrump) {
-    const meta = SUIT_META[trumpSuit];
-    return { eligible: true, reason: `No ${meta.plural} (${meta.symbol}) in hand` };
-  }
   const hasFace = hand.some((c) => c.rank >= 11);
-  if (!hasFace) {
-    return { eligible: true, reason: 'No face cards (J, Q, K, A)' };
+  if (!hasTrump && !hasFace) {
+    const meta = SUIT_META[trumpSuit];
+    return {
+      eligible: true,
+      reason: `No ${meta.plural} (${meta.symbol}) & no face cards`,
+    };
   }
   return { eligible: false, reason: null };
 }

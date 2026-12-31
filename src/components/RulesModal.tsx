@@ -31,7 +31,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
             <h3>2. Trump Auction (Min 5)</h3>
             <p>
               Raise higher than the current bid (<strong>5–10</strong>) or <strong>Pass</strong>.
-              Once passed, you are out for that auction. Turns auto-pass after <strong>8s</strong>.
+              Once passed, you are out for that auction. Turns auto-pass after <strong>15s</strong>.
               When 3 players pass (or someone bids 10), the winner chooses trump and leads Trick 1.
               If all 4 pass, <strong>Spades (♠)</strong> stay default trump.
             </p>
@@ -39,9 +39,9 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
           <div className="rule-item">
             <h3>3. Call Range (2–10) &amp; Redeal</h3>
             <p>
-              After all 13 cards are dealt, everyone calls <strong>2–10</strong> tricks (8s turn
+              After all 13 cards are dealt, everyone calls <strong>2–10</strong> tricks (15s turn
               timer). The auction winner may raise their bid up to 10, but never lower than their
-              winning auction bid. Request a <strong>Redeal</strong> if you hold no trump cards or
+              winning auction bid. Request a <strong>Redeal</strong> only if you hold no trump cards and
               no face cards (J, Q, K, A).
             </p>
           </div>
