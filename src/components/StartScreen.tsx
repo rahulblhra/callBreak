@@ -125,6 +125,28 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               </button>
             </div>
           </div>
+
+          <div className="start-option-row">
+            <span className="start-option-label">Card Fan</span>
+            <div className="segmented-control compact">
+              <button
+                type="button"
+                id="fan-arc"
+                className={settings.handLayout === 'arc' ? 'active' : ''}
+                onClick={() => onUpdateSettings({ handLayout: 'arc' })}
+              >
+                Arc
+              </button>
+              <button
+                type="button"
+                id="fan-semicircle"
+                className={settings.handLayout === 'semicircle' ? 'active' : ''}
+                onClick={() => onUpdateSettings({ handLayout: 'semicircle' })}
+              >
+                Semi-Circle
+              </button>
+            </div>
+          </div>
         </div>
 
         <div className="start-cta-row">

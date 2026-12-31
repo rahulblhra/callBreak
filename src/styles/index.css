@@ -1050,6 +1050,65 @@ button:focus-visible {
   touch-action: none;
 }
 
+/* Semi-circular hand-held fan: larger cards with crisp outer-rim indices */
+.player-hand-fan.is-semicircle {
+  --hand-card-w: clamp(84px, 26vw, 110px);
+  --hand-card-h: calc(var(--hand-card-w) * 1.4);
+}
+
+.player-hand-fan.is-semicircle .playing-card.size-hand {
+  border-radius: 11px;
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.player-hand-fan.is-semicircle .card-corner-tl {
+  top: 5px;
+  left: 5px;
+}
+
+.player-hand-fan.is-semicircle .card-rank {
+  font-size: clamp(0.96rem, 4.1vw, 1.24rem);
+}
+
+.player-hand-fan.is-semicircle .card-corner-suit {
+  width: clamp(12px, 3.6vw, 16px);
+  height: clamp(12px, 3.6vw, 16px);
+}
+
+@media (min-width: 680px) {
+  .player-hand-fan.is-semicircle {
+    --hand-card-w: clamp(84px, 8.2vw, 100px);
+    --hand-card-h: calc(var(--hand-card-w) * 1.4);
+  }
+
+  .player-hand-fan.is-semicircle .card-rank {
+    font-size: 1.08rem;
+  }
+
+  .player-hand-fan.is-semicircle .card-corner-suit {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media (max-height: 700px) and (max-width: 679px) {
+  .player-hand-fan.is-semicircle {
+    --hand-card-w: 76px;
+    --hand-card-h: calc(var(--hand-card-w) * 1.4);
+  }
+
+  .player-hand-fan.is-semicircle .card-rank {
+    font-size: 0.92rem;
+  }
+
+  .player-hand-fan.is-semicircle .card-corner-suit {
+    width: 12px;
+    height: 12px;
+  }
+}
+
 .hand-card-slot {
   position: absolute;
   top: 0;

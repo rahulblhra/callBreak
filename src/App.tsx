@@ -1068,6 +1068,7 @@ export default function App() {
               isBidding={isPreviewHandPhase}
               trumpSuit={trumpDecided ? trumpSuit : 'S'}
               tapMode={settings.tapMode}
+              handLayout={settings.handLayout}
               selectedCardId={selectedCardId}
               shakingCardId={shakingCardId}
               illegalToast={illegalToast}

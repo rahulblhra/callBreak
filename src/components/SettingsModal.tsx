@@ -82,6 +82,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </span>
         </div>
 
+        <div className="setting-group">
+          <label className="setting-label">Card Fan Style</label>
+          <div className="segmented-control two-col">
+            <button
+              type="button"
+              id="settings-fan-arc"
+              className={settings.handLayout === 'arc' ? 'active' : ''}
+              onClick={() => onUpdate({ handLayout: 'arc' })}
+            >
+              <span>Arc</span>
+            </button>
+            <button
+              type="button"
+              id="settings-fan-semicircle"
+              className={settings.handLayout === 'semicircle' ? 'active' : ''}
+              onClick={() => onUpdate({ handLayout: 'semicircle' })}
+            >
+              <span>Semi-Circle</span>
+            </button>
+          </div>
+          <span className="setting-hint">
+            {settings.handLayout === 'semicircle'
+              ? 'Deep hand-held semi-circular fan with larger, angled cards.'
+              : 'Compact single-line arc that leaves extra table space.'}
+          </span>
+        </div>
+
         <div className="setting-group setting-row">
           <label className="setting-label" htmlFor="sound-toggle">
             Sound Effects

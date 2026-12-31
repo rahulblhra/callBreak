@@ -19,6 +19,8 @@ export type Difficulty = 'casual' | 'standard' | 'sharp';
 
 export type TapMode = 'instant' | 'confirm';
 
+export type HandLayout = 'arc' | 'semicircle';
+
 export interface Player {
   id: SeatIndex;
   name: string;
@@ -74,6 +76,7 @@ export interface GameSettings {
   difficulty: Difficulty;
   soundEnabled: boolean;
   tapMode: TapMode;
+  handLayout: HandLayout;
   playerName: string;
 }
 

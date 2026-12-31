@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   difficulty: 'standard',
   soundEnabled: true,
   tapMode: 'instant',
+  handLayout: 'semicircle',
   playerName: 'You',
 };
 
@@ -33,6 +34,7 @@ export function loadSettings(): GameSettings {
           : 'standard',
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
       tapMode: parsed.tapMode === 'confirm' ? 'confirm' : 'instant',
+      handLayout: parsed.handLayout === 'arc' ? 'arc' : 'semicircle',
       playerName:
         typeof parsed.playerName === 'string' && parsed.playerName.trim().length > 0
           ? parsed.playerName.trim().slice(0, 14)
